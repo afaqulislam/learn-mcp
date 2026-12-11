@@ -1,0 +1,9 @@
+{
+  // Step 01: minimal remote MCP server (Stockroom proof-of-reach).
+  "name": "learn-mcp-step-01",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-11",
+  "observability": {
+    "enabled": true
+  }
+}
