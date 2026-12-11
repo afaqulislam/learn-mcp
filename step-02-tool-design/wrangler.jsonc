@@ -1,0 +1,16 @@
+﻿{
+  // Step 02: notes MCP server with well-designed tools and Workers KV storage.
+  "name": "learn-mcp-step-02",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-11",
+  "observability": {
+    "enabled": true
+  },
+  "kv_namespaces": [
+    {
+      "binding": "NOTES",
+      "id": "8928e7df44ab4a25a364779d85d3e220"
+    }
+  ]
+}
+
