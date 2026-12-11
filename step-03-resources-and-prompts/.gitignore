@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Wrangler local state / build output
+.wrangler/
+dist/
+
+# Local secrets (commit .dev.vars.example instead)
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+
+# Generated Cloudflare types (regenerated with `wrangler types`)
+worker-configuration.d.ts
+.cloudflare/
+
+# OS/editor noise
+.DS_Store
+*.log
