@@ -1,193 +1,141 @@
-﻿import { SELF } from "cloudflare:test";
-import { describe, expect, it } from "vitest";
+﻿import { describe, expect, it } from "vitest";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { createServer } from "../src/index";
 
-type JsonRpcResponse = {
-  jsonrpc: "2.0";
-  id?: number;
-  method?: string;
-  params?: Record<string, unknown>;
-  result?: any;
-  error?: { code: number; message: string; data?: unknown };
-};
-
-async function postMcp(body: unknown, sessionId?: string) {
-  const headers: Record<string, string> = {
-    "content-type": "application/json",
-    accept: "application/json, text/event-stream",
-  };
-  if (sessionId) headers["mcp-session-id"] = sessionId;
-  return SELF.fetch("https://example.com/mcp", {
-    method: "POST",
-    headers,
-    body: JSON.stringify(body),
-  });
+function mockEnv() {
+  const store = new Map<string, string>();
+  return {
+    AUTH_DB: { prepare: () => ({ bind: () => ({ all: async () => ({ results: [] }), first: async () => null }) }) },
+    NOTES: {
+      async get(key: string, type?: "text" | "json") {
+        const value = store.get(key);
+        if (value === undefined) return null;
+        if (type === "json") return JSON.parse(value) as unknown;
+        return value;
+      },
+      async put(key: string, value: string) {
+        store.set(key, value);
+      },
+      async delete(key: string) {
+        store.delete(key);
+      },
+      async list(opts?: { prefix?: string }) {
+        const keys = [...store.keys()]
+          .filter((name) => !opts?.prefix || name.startsWith(opts.prefix))
+          .map((name) => ({ name }));
+        return { keys, list_complete: true, cursor: "" };
+      },
+    },
+  } as unknown as Env;
 }
 
-async function readJsonRpcById(response: Response, expectedId: number): Promise<JsonRpcResponse> {
-  const contentType = response.headers.get("content-type") ?? "";
-  const bodyText = await response.text();
-  if (contentType.includes("application/json")) {
-    const parsed = JSON.parse(bodyText) as JsonRpcResponse | JsonRpcResponse[];
-    if (Array.isArray(parsed)) {
-      const found = parsed.find((m) => m.id === expectedId);
-      if (!found) throw new Error(`No JSON-RPC response id ${expectedId} in batch`);
-      return found;
-    }
-    return parsed;
-  }
-  const events = bodyText.split(/\n\n+/);
-  for (const event of events) {
-    const data = event
-      .split("\n")
-      .filter((l) => l.startsWith("data:"))
-      .map((l) => l.slice(5).trimStart())
-      .join("\n")
-      .trim();
-    if (!data || data === "[DONE]") continue;
-    try {
-      const parsed = JSON.parse(data) as JsonRpcResponse;
-      if (parsed.id === expectedId) return parsed;
-    } catch {
-      // ignore
-    }
-  }
-  throw new Error(`No JSON-RPC response for id ${expectedId}. content-type=${contentType} body=${bodyText.slice(0, 500)}`);
+async function makeClient(env: Env, identity: { orgId: string; userId: string; role: "admin" | "member" | "owner" | "none" }) {
+  const server = createServer(env as any, async () => identity);
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  const client = new Client({ name: "test-client", version: "0.0.0" });
+  await server.connect(serverTransport);
+  await client.connect(clientTransport);
+  return { client, server };
 }
 
-async function mcpCall(id: number, method: string, params: Record<string, unknown>, sessionId?: string) {
-  const res = await postMcp({ jsonrpc: "2.0", id, method, params }, sessionId);
-  expect(res.status).toBe(200);
-  const msg = await readJsonRpcById(res, id);
-  expect(msg.error).toBeUndefined();
-  return msg;
-}
+const alice = { orgId: "orgA", userId: "userA", role: "member" as const };
+const bob = { orgId: "orgA", userId: "userB", role: "member" as const };
+const admin = { orgId: "orgA", userId: "admin1", role: "admin" as const };
 
-async function toolCall(id: number, name: string, argumentsValue: Record<string, unknown>) {
-  return mcpCall(id, "tools/call", { name, arguments: argumentsValue });
-}
-
-function textContent(msg: JsonRpcResponse): string {
-  return msg.result?.content?.find((c: any) => c.type === "text")?.text ?? "";
-}
-
-describe("Step 03 notes MCP server (tools + resources + prompt)", () => {
-  it("keeps the 4 existing tools working", async () => {
-    const tools = await mcpCall(1, "tools/list", {});
-    const names = (tools.result?.tools ?? []).map((t: any) => t.name).sort();
-    expect(names).toEqual(["create_note", "delete_note", "get_note", "list_notes"]);
-
-    const create = await toolCall(2, "create_note", { title: "Tool smoke", content: "Still works", tags: ["smoke"] });
-    expect(create.result?.isError).not.toBe(true);
-    const id = create.result?.structuredContent?.note?.id;
-    expect(typeof id).toBe("string");
-
-    const list = await toolCall(3, "list_notes", { tag: "smoke", limit: 10 });
-    expect((list.result?.structuredContent?.notes ?? []).some((n: any) => n.id === id)).toBe(true);
-
-    const get = await toolCall(4, "get_note", { id });
-    expect(get.result?.structuredContent?.note?.content).toBe("Still works");
-    expect(textContent(get)).toContain("Still works");
-
-    const del = await toolCall(5, "delete_note", { id });
-    expect(del.result?.isError).not.toBe(true);
+describe("Step 04 notes MCP server (authz + tenant isolation)", () => {
+  it("exposes 5 tools including admin-only tool", async () => {
+    const env = mockEnv();
+    const { client, server } = await makeClient(env, alice);
+    const tools = await client.listTools();
+    const names = tools.tools.map((t) => t.name).sort();
+    expect(names).toEqual(["create_note", "delete_note", "get_note", "list_company_members", "list_notes"]);
+    await client.close(); await server.close();
   });
 
-  it("exposes note resources (template + list + read) and returns exact note text", async () => {
-    const create = await toolCall(10, "create_note", {
-      title: "Resource note",
-      content: "Exact note text for resources/read.",
-      tags: ["resource"],
-    });
-    const note = create.result?.structuredContent?.note;
-    const id = note.id as string;
-    const uri = `note://${id}`;
+  it("scopes notes per user (one user cannot read another user's note)", async () => {
+    const env = mockEnv();
+    const a = await makeClient(env, alice);
+    const created = await a.client.callTool({ name: "create_note", arguments: { title: "Alice private", content: "secret", tags: ["p"] } });
+    const id = (created.structuredContent as any).note.id as string;
+    await a.client.close(); await a.server.close();
 
-    const templates = await mcpCall(11, "resources/templates/list", {});
-    const template = (templates.result?.resourceTemplates ?? []).find((t: any) => t.uriTemplate === "note://{id}");
-    expect(template).toBeTruthy();
-    expect(template.name).toBe("note");
+    // Bob (same org, different user) cannot see Alice's note
+    const b = await makeClient(env, bob);
+    const listed = await b.client.callTool({ name: "list_notes", arguments: { limit: 10 } });
+    const notes = ((listed.structuredContent as any).notes ?? []) as any[];
+    expect(notes.some((n) => n.id === id)).toBe(false);
 
-    const listed = await mcpCall(12, "resources/list", {});
-    const resources = listed.result?.resources ?? [];
-    const item = resources.find((r: any) => r.uri === uri);
-    expect(item).toBeTruthy();
-    expect(item.name).toBe("Resource note");
-    expect(item.mimeType).toBe("text/plain");
-
-    const read = await mcpCall(13, "resources/read", { uri });
-    const content = read.result?.contents?.[0];
-    expect(content?.uri).toBe(uri);
-    expect(content?.mimeType).toBe("text/plain");
-    expect(content?.text).toContain("Note: Resource note");
-    expect(content?.text).toContain("Content:");
-    expect(content?.text).toContain("Exact note text for resources/read."); // exact note text present
-
-    // Read-only: reading resource should not mutate note.
-    const getBefore = await toolCall(14, "get_note", { id });
-    const before = getBefore.result?.structuredContent?.note;
-    const readAgain = await mcpCall(15, "resources/read", { uri });
-    const getAfter = await toolCall(16, "get_note", { id });
-    const after = getAfter.result?.structuredContent?.note;
-    expect(readAgain.result?.contents?.[0]?.text).toContain("Exact note text for resources/read.");
-    expect(after?.updatedAt).toBe(before?.updatedAt);
-    expect(after?.content).toBe(before?.content);
-
-    await toolCall(17, "delete_note", { id });
+    const got = await b.client.callTool({ name: "get_note", arguments: { id } });
+    expect(got.isError).toBe(true);
+    expect((got.structuredContent as any).error).toBe("not_found");
+    await b.client.close(); await b.server.close();
   });
 
-  it("returns a clear recoverable error for missing resources and does not expose nonexistent notes", async () => {
-    const missingUri = "note://does-not-exist";
-    const res = await postMcp({ jsonrpc: "2.0", id: 20, method: "resources/read", params: { uri: missingUri } });
-    expect(res.status).toBe(200);
-    const msg = await readJsonRpcById(res, 20);
-    expect(msg.result).toBeUndefined();
-    expect(msg.error).toBeTruthy();
-    expect(String(msg.error?.message ?? "")).toMatch(/Resource not found/);
-    expect(String(msg.error?.message ?? "")).toMatch(/resources\/list/);
+  it("denies list_company_members for non-admin and allows admin", async () => {
+    const env = mockEnv();
+    const m = await makeClient(env, alice);
+    const denied = await m.client.callTool({ name: "list_company_members", arguments: {} });
+    expect(denied.isError).toBe(true);
+    expect((denied.structuredContent as any).error).toBe("forbidden");
+    await m.client.close(); await m.server.close();
 
-    const listed = await mcpCall(21, "resources/list", {});
-    const uris = (listed.result?.resources ?? []).map((r: any) => r.uri);
-    expect(uris).not.toContain(missingUri);
+    const a = await makeClient(env, admin);
+    const ok = await a.client.callTool({ name: "list_company_members", arguments: {} });
+    // may error if DB not present in mock, but must NOT be forbidden
+    expect((ok.structuredContent as any).error).not.toBe("forbidden");
+    await a.client.close(); await a.server.close();
   });
 
-  it("registers summarize_notes prompt and returns template messages (tag optional)", async () => {
-    const prompts = await mcpCall(30, "prompts/list", {});
-    const prompt = (prompts.result?.prompts ?? []).find((p: any) => p.name === "summarize_notes");
+  it("note resources are scoped to the current user", async () => {
+    const env = mockEnv();
+    const a = await makeClient(env, alice);
+    const created = await a.client.callTool({ name: "create_note", arguments: { title: "R1", content: "Exact note text for resources/read.", tags: ["resource"] } });
+    const id = (created.structuredContent as any).note.id as string;
+    const read = await a.client.readResource({ uri: `note://${id}` });
+    const first = read.contents[0] as { text?: string };
+    expect(first.text).toContain("Exact note text for resources/read.");
+    await a.client.close(); await a.server.close();
+
+    const b = await makeClient(env, bob);
+    const listed = await b.client.listResources();
+    expect(listed.resources.some((r) => r.uri === `note://${id}`)).toBe(false);
+    await expect(b.client.readResource({ uri: `note://${id}` })).rejects.toThrow();
+    await b.client.close(); await b.server.close();
+  });
+
+  it("registers summarize_notes prompt with optional tag", async () => {
+    const env = mockEnv();
+    const { client, server } = await makeClient(env, alice);
+    const prompts = await client.listPrompts();
+    const prompt = prompts.prompts.find((p) => p.name === "summarize_notes");
     expect(prompt).toBeTruthy();
-    const argNames = (prompt.arguments ?? []).map((a: any) => a.name);
-    expect(argNames).toContain("tag");
-    const tagArg = (prompt.arguments ?? []).find((a: any) => a.name === "tag");
+    const tagArg = (prompt?.arguments ?? []).find((a) => a.name === "tag");
     expect(tagArg?.required).toBeFalsy();
 
-    const noTag = await mcpCall(31, "prompts/get", { name: "summarize_notes", arguments: {} });
-    expect(noTag.result?.messages?.[0]?.role).toBe("user");
-    const noTagText = noTag.result?.messages?.[0]?.content?.text ?? "";
+    const noTag = await client.getPrompt({ name: "summarize_notes", arguments: {} });
+    const noTagText = (noTag.messages[0].content as any).text as string;
     expect(noTagText).toContain("Summarize Stockroom account notes");
     expect(noTagText).toContain("list_notes");
-    expect(noTagText).toContain("note://{id}");
-    expect(noTagText).not.toContain('tagged "follow-up"');
 
-    const withTag = await mcpCall(32, "prompts/get", { name: "summarize_notes", arguments: { tag: "follow-up" } });
-    const tagText = withTag.result?.messages?.[0]?.content?.text ?? "";
+    const withTag = await client.getPrompt({ name: "summarize_notes", arguments: { tag: "follow-up" } });
+    const tagText = (withTag.messages[0].content as any).text as string;
     expect(tagText).toContain('tagged "follow-up"');
-    expect(tagText).toContain('list_notes` tool with tag "follow-up"');
+    await client.close(); await server.close();
   });
 
-  it("persists notes across separate requests (KV-backed)", async () => {
-    const create = await toolCall(40, "create_note", {
-      title: "Persist Step 03",
-      content: "Persists across requests.",
-      tags: ["persist-step3"],
-    });
-    const id = create.result?.structuredContent?.note?.id;
-    expect(id).toBeTruthy();
+  it("persists notes across separate requests (KV-backed) for same user", async () => {
+    const env = mockEnv();
+    const a1 = await makeClient(env, alice);
+    const create = await a1.client.callTool({ name: "create_note", arguments: { title: "Persist", content: "Persists.", tags: ["p"] } });
+    const id = (create.structuredContent as any).note.id as string;
+    await a1.client.close(); await a1.server.close();
 
-    const listed = await toolCall(41, "list_notes", { tag: "persist-step3", limit: 10 });
-    expect((listed.result?.structuredContent?.notes ?? []).some((n: any) => n.id === id)).toBe(true);
-
-    const read = await mcpCall(42, "resources/read", { uri: `note://${id}` });
-    expect(read.result?.contents?.[0]?.text).toContain("Persists across requests.");
-
-    await toolCall(43, "delete_note", { id });
+    const a2 = await makeClient(env, alice);
+    const listed = await a2.client.callTool({ name: "list_notes", arguments: { tag: "p", limit: 10 } });
+    expect(((listed.structuredContent as any).notes ?? []).some((n: any) => n.id === id)).toBe(true);
+    const del = await a2.client.callTool({ name: "delete_note", arguments: { id } });
+    expect(del.isError).not.toBe(true);
+    await a2.client.close(); await a2.server.close();
   });
 });

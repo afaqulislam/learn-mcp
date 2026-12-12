@@ -1,25 +1,36 @@
-﻿{
-  "name": "learn-mcp-step-03",
+{
+  "name": "learn-mcp-step-04",
   "version": "0.0.1",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "dev": "cf dev",
+    "deploy": "cf deploy",
     "test": "vitest run",
-    "typecheck": "wrangler types && tsc --noEmit"
+    "typecheck": "cf workers types && tsc --noEmit",
+    "db:migrate:local": "cf d1 migrations apply --local --dir better-auth_migrations",
+    "db:migrate:remote": "cf d1 migrations apply --remote --dir better-auth_migrations"
   },
   "dependencies": {
+    "@better-auth/cimd": "^1.7.30",
+    "@better-auth/mcp": "^1.7.30",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@modelcontextprotocol/server": "2.4.0",
     "agents": "^0.36.0",
+    "better-auth": "^1.7.30",
+    "cf": "^1.1.0",
+    "kysely": "^0.29.9",
+    "kysely-d1": "^0.4.0",
     "zod": "^4.0.0"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.3",
     "@cloudflare/vitest-plugin": "^1.11.3",
     "@types/node": "^24.0.0",
+    "cf": "^1.1.0",
     "typescript": "^7.0.2",
+    "vite": "^8.4.2",
     "vitest": "^4.1.0",
-    "wrangler": "^4.0.0"
+    "wrangler": "^4.173.1"
   }
 }

@@ -19,22 +19,27 @@ function mockEnv() {
       async delete(key: string) {
         store.delete(key);
       },
-      async list() {
-        return { keys: [...store.keys()].map((name) => ({ name })), list_complete: true, cursor: "" };
+      async list(opts?: { prefix?: string }) {
+        const keys = [...store.keys()]
+          .filter((name) => !opts?.prefix || name.startsWith(opts.prefix))
+          .map((name) => ({ name }));
+        return { keys, list_complete: true, cursor: "" };
       },
     },
-  } as unknown as { NOTES: KVNamespace };
+  } as unknown as Env;
 }
+
+const identity = { orgId: "org1", userId: "user1", role: "admin" as const };
 
 describe("resource list changed notifications", () => {
   it("calls sendResourceListChanged on create/delete", async () => {
     const env = mockEnv();
-    const server = createServer(env as any);
+    const server = createServer(env as any, async () => identity);
     let count = 0;
-    const orig = (server as any).sendResourceListChanged.bind(server);
+    const orig = (server as any).sendResourceListChanged?.bind(server);
     (server as any).sendResourceListChanged = (...args: unknown[]) => {
       count++;
-      return orig(...args);
+      return orig ? orig(...args) : undefined;
     };
 
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
