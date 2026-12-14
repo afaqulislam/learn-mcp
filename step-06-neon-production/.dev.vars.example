@@ -1,0 +1,9 @@
+BETTER_AUTH_SECRET=replace-with-a-long-random-secret
+BETTER_AUTH_URL=http://localhost:8787
+# Owner role: used only by scripts/migrate.ts and scripts/seed.ts. Never bind this in the Worker.
+MIGRATION_DATABASE_URL=postgresql://OWNER:PASSWORD@HOST/DATABASE?sslmode=require
+# Password for the app_connector role. Only scripts/connector-password.ts reads it;
+# the Worker reaches the branch through Hyperdrive instead.
+CONNECTOR_PASSWORD=replace-with-a-long-random-password
+# Connector role: used by local `cf dev` through the Hyperdrive binding and by the integration tests.
+DEV_DATABASE_URL=postgresql://app_connector:PASSWORD@HOST/DATABASE?sslmode=require
