@@ -1,0 +1,39 @@
+{
+  "name": "learn-mcp-step-06",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "cf dev",
+    "deploy": "cf deploy",
+    "test": "vitest run",
+    "typecheck": "cf workers types && tsc --noEmit",
+    "db:migrate:local": "cf d1 migrations apply 43efffc9-88bc-4e0e-9f1b-d10f9fae4617 --local --dir better-auth_migrations",
+    "db:migrate:remote": "cf d1 migrations apply 43efffc9-88bc-4e0e-9f1b-d10f9fae4617 --dir better-auth_migrations",
+    "pg:migrate": "node scripts/migrate.ts",
+    "pg:seed": "node scripts/seed.ts",
+    "pg:connector-password": "node scripts/connector-password.ts"
+  },
+  "dependencies": {
+    "@better-auth/cimd": "^1.7.30",
+    "@better-auth/mcp": "^1.7.30",
+    "@modelcontextprotocol/server": "2.4.0",
+    "agents": "^0.36.0",
+    "better-auth": "^1.7.30",
+    "cf": "^1.1.0",
+    "kysely": "^0.29.9",
+    "kysely-d1": "^0.4.0",
+    "pg": "^8.16.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.3",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.15.0",
+    "cf": "^1.1.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^4.1.0"
+  }
+}
