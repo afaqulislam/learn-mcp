@@ -1,0 +1,17 @@
+BETTER_AUTH_SECRET=replace-with-a-long-random-secret
+BETTER_AUTH_URL=http://localhost:8787
+# Owner role: used only by scripts/migrate.ts and scripts/seed.ts. Never bind this in the Worker.
+MIGRATION_DATABASE_URL=postgresql://OWNER:PASSWORD@HOST/DATABASE?sslmode=require
+# Optional: JSON array of owner connection strings for ALL tenant DBs (shared + dedicated) for pg:migrate:all.
+# TENANT_MIGRATION_DATABASE_URLS=["postgresql://OWNER:PASSWORD@SHARED_HOST/DB?sslmode=require","postgresql://OWNER:PASSWORD@DEDICATED_HOST/DB?sslmode=require"]
+# Password for the app_connector role. Only scripts/connector-password.ts reads it;
+# the Worker reaches the branch through Hyperdrive instead.
+CONNECTOR_PASSWORD=replace-with-a-long-random-password
+# Connector role: used by local `cf dev` through the Hyperdrive binding and by integration tests.
+DEV_DATABASE_URL=postgresql://app_connector:PASSWORD@HOST/DATABASE?sslmode=require
+# Dedicated enterprise dev DB (local/test): used by the DEDICATED_HYPERDRIVE dev binding.
+DEDICATED_DEV_DATABASE_URL=postgresql://app_connector:PASSWORD@HOST/DEDICATED_DATABASE?sslmode=require
+# The org ID that should route to the dedicated dev Hyperdrive binding.
+DEDICATED_DB_ORG_ID=replace-with-enterprise-org-id
+# LOCAL/TEST ONLY seam. Prefer named Hyperdrive bindings; do not use for production secrets.
+# DEDICATED_DATABASES_JSON={"org-enterprise-example":"postgresql://app_connector:PASSWORD@HOST/DATABASE?sslmode=require"}
