@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "description": "Step 08 retrieval eval. 12 questions total: 6 per company (5 answerable + 1 abstention). Threshold is tuned for real @cf/baai/bge-m3; the deterministic CI embedder uses 0.75.",
+  "defaults": {
+    "model": "@cf/baai/bge-m3",
+    "dimensions": 1024,
+    "topK": 3,
+    "threshold": 0.45
+  },
+  "cases": [
+    {
+      "id": "a-discount-new-customer",
+      "orgId": "company-a",
+      "query": "Can a first-time buyer get 8 percent off?",
+      "expected": { "type": "passage", "documentId": "discount-policy", "line": 1 }
+    },
+    {
+      "id": "a-discount-repeat",
+      "orgId": "company-a",
+      "query": "What discount can an existing customer receive on a big order?",
+      "expected": { "type": "passage", "documentId": "discount-policy", "line": 2 }
+    },
+    {
+      "id": "a-returns-opened",
+      "orgId": "company-a",
+      "query": "Can I return an opened item?",
+      "expected": { "type": "passage", "documentId": "returns-policy", "line": 2 }
+    },
+    {
+      "id": "a-credit-terms",
+      "orgId": "company-a",
+      "query": "When is invoice payment due for approved accounts?",
+      "expected": { "type": "passage", "documentId": "credit-terms", "line": 1 }
+    },
+    {
+      "id": "a-returns-window",
+      "orgId": "company-a",
+      "query": "How many days do I have to send something back unused?",
+      "expected": { "type": "passage", "documentId": "returns-policy", "line": 1 }
+    },
+    {
+      "id": "a-abstain-jet",
+      "orgId": "company-a",
+      "query": "Do you offer private jet charter shipping?",
+      "expected": { "type": "abstain" }
+    },
+    {
+      "id": "b-discount-new-customer",
+      "orgId": "company-b",
+      "query": "What percent discount is allowed for a brand new customer?",
+      "expected": { "type": "passage", "documentId": "discount-policy", "line": 1 }
+    },
+    {
+      "id": "b-discount-repeat",
+      "orgId": "company-b",
+      "query": "What is the max discount for returning customers?",
+      "expected": { "type": "passage", "documentId": "discount-policy", "line": 2 }
+    },
+    {
+      "id": "b-returns-opened",
+      "orgId": "company-b",
+      "query": "If packaging was opened, can we still return it?",
+      "expected": { "type": "passage", "documentId": "returns-policy", "line": 2 }
+    },
+    {
+      "id": "b-credit-terms",
+      "orgId": "company-b",
+      "query": "What are the net payment terms for approved business accounts?",
+      "expected": { "type": "passage", "documentId": "credit-terms", "line": 1 }
+    },
+    {
+      "id": "b-returns-window",
+      "orgId": "company-b",
+      "query": "What is the return window for unused goods?",
+      "expected": { "type": "passage", "documentId": "returns-policy", "line": 1 }
+    },
+    {
+      "id": "b-abstain-mining",
+      "orgId": "company-b",
+      "query": "Do you accept cryptocurrency mining rewards as payment?",
+      "expected": { "type": "abstain" }
+    }
+  ]
+}

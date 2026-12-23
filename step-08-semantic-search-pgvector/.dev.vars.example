@@ -1,0 +1,28 @@
+# Step 08 local values (never commit real secrets).
+BETTER_AUTH_SECRET=replace-with-a-long-random-secret-at-least-32-chars
+BETTER_AUTH_URL=http://localhost:8788
+
+# Owner migration connection string (Neon owner role, local only; never bound to Worker).
+MIGRATION_DATABASE_URL=postgresql://OWNER:PASSWORD@HOST/DATABASE?sslmode=require
+# Dedicated owner connection: a separate Neon project's primary branch (local only).
+DEDICATED_MIGRATION_DATABASE_URL=postgresql://OWNER:PASSWORD@DEDICATED_HOST/DEDICATED_DATABASE?sslmode=require
+# Optional: migrate all tenant DBs (JSON array). Step 08 uses shared + dedicated databases.
+# TENANT_MIGRATION_DATABASE_URLS=["postgresql://OWNER:PASSWORD@SHARED_HOST/DB?sslmode=require","postgresql://OWNER:PASSWORD@DEDICATED_HOST/DB?sslmode=require"]
+
+# Local dev DB connections used by Hyperdrive local dev config.
+DEV_DATABASE_URL=postgresql://app_connector:PASSWORD@HOST/DATABASE?sslmode=require
+DEDICATED_DEV_DATABASE_URL=postgresql://app_connector:PASSWORD@HOST/DEDICATED_DATABASE?sslmode=require
+# Local allowlist of org IDs routed to DEDICATED_HYPERDRIVE (comma-separated).
+# In local dev/eval this is the synthetic fixture org `company-b`; in production
+# set the DEDICATED_DB_ORG_IDS secret to the REAL Better Auth Company B org ID.
+DEDICATED_DB_ORG_IDS=company-b
+
+# Workers AI embedding (for npm run embed on your machine). Use WORKERS_AI_API_TOKEN
+# (NOT CLOUDFLARE_API_TOKEN, which cf may use for deploys).
+WORKERS_AI_API_TOKEN=replace-with-workers-ai-api-token
+CLOUDFLARE_ACCOUNT_ID=replace-with-cloudflare-account-id
+
+# Optional test/CI controls
+# EMBEDDING_MODE=deterministic
+# Real @cf/baai/bge-m3 uses 0.45; CI's deterministic embedder uses 0.75.
+# SEARCH_DISTANCE_THRESHOLD=0.45

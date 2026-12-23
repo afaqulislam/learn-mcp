@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Wrangler / Cloudflare local state and build output
+.wrangler/
+.cloudflare/
+dist/
+
+# Local secrets (commit .dev.vars.example instead)
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.dev-test-accounts.json
+.prod-test-accounts.json
+.env
+.env.*
+!.env.example
+
+# Generated eval output (local evidence only)
+evals/last-run.json
+
+# Generated Cloudflare types
+worker-configuration.d.ts
+
+# OS/editor noise
+.DS_Store
+*.log
