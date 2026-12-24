@@ -1,0 +1,51 @@
+{
+  "name": "learn-mcp-step-09",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npm run build:widgets && node scripts/dev-local.mjs",
+    "deploy": "npm run build:widgets && node scripts/deploy-production.mjs",
+    "test": "npm run build:widgets && vitest run",
+    "typecheck": "npm run build:widgets && cf workers types && tsc --noEmit",
+    "db:migrate:local": "node scripts/d1-migrate.mjs --local",
+    "db:migrate:remote": "node scripts/d1-migrate.mjs",
+    "pg:migrate": "node scripts/migrate.ts",
+    "pg:seed": "node scripts/seed.ts",
+    "pg:connector-password": "node scripts/connector-password.ts",
+    "pg:migrate:all": "node scripts/migrate.ts --all-tenants",
+    "embed": "node scripts/embed.ts",
+    "provision:real-orgs": "node scripts/provision-real-orgs.mjs",
+    "eval:retrieval": "node scripts/eval-retrieval.ts",
+    "eval:retrieval:ci": "node scripts/eval-retrieval.ts --in-memory",
+    "build:widgets": "node scripts/build-widgets.mjs"
+  },
+  "dependencies": {
+    "@better-auth/cimd": "^1.7.30",
+    "@better-auth/mcp": "^1.7.30",
+    "@modelcontextprotocol/server": "2.4.0",
+    "agents": "^0.36.0",
+    "better-auth": "^1.7.30",
+    "cf": "^1.1.0",
+    "kysely": "^0.29.9",
+    "kysely-d1": "^0.4.0",
+    "pg": "^8.16.0",
+    "zod": "^4.0.0",
+    "@modelcontextprotocol/ext-apps": "^1.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.3",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.15.0",
+    "cf": "^1.1.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^4.1.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^5.0.0"
+  }
+}
